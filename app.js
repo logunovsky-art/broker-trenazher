@@ -75,9 +75,28 @@ const callGuide=[
   ['Резюме','Давайте сверю, как я вас понял. Вы ищете … для …, важно …, бюджет …, оплата …, срок … . Что я упустил?','Дай человеку поправить формулировку. Повтори главный критерий его словами.'],
   ['Назначить встречу','Предлагаю встретиться [день, дата] в [время] у [место]. Посмотрим [что именно], чтобы проверить [критерий клиента]. Как вам это время?','Согласуй участников и канал подтверждения. Если встреча пока преждевременна — договорись о конкретном следующем звонке или видео.'],
 ];
-const callBody=()=>'<p class="muted">Первый контакт с покупателем</p><h1>Звонок</h1><ol class="call-list">'+callGuide.map(([topic,q,hint])=>'<li><div><span class="eyebrow">'+esc(topic)+'</span><h3>'+esc(q)+'</h3><p>'+esc(hint)+'</p></div></li>').join('')+'</ol>';
-
-function learn(k='key',idx){if(k==='books')return bookPage(idx);const c=catalog(),[name,a]=c[k]||c.key,i=Math.min(a.length-1,Math.max(0,Number(idx)||0)),x=a[i];return title('Учить','Справочник')+link('Карточки для повторения','train/cards')+chips(Object.entries(c).map(([v,[t]])=>[v,t]),k,'learn/')+'<div class="grid"><section class="stack">'+a.map((z,j)=>link(z.title||z.name||z.idea,'learn/'+k+'/'+j,'button '+(j===i?'active':''))).join('')+'</section><article class="card"><div class="eyebrow">'+esc(name)+' · '+(i+1)+' / '+a.length+'</div><h2>'+esc(x.title||x.name||x.idea)+'</h2>'+rich(Object.fromEntries(Object.entries(x).filter(([v])=>!['title','name','idea'].includes(v))))+(k==='types'?note('Это рабочая гипотеза, не ярлык.'):'')+(k==='books'?rich(D.principles.filter(p=>p.source===x.id).map(p=>p.idea+' '+p.apply)):'')+'<div class="btns">'+(i?link('Предыдущая','learn/'+k+'/'+(i-1)):'')+(i<a.length-1?link('Следующая','learn/'+k+'/'+(i+1)):'')+link('Потренировать',k==='types'?'train/types':k==='reg'?'train/quiz/reg':k==='books'?'train/quiz/books':'train/cards','button primary')+'</div></article></div>'}
+const budgetCheck='Названная сумма — это вся стоимость покупки или та сумма, которая у вас сейчас есть на руках?';
+const recap='Например: «Правильно записал: для жизни, от двух отдельных комнат, до 15 миллионов вместе с ремонтом, покупка после продажи квартиры, в Ялте будете в пятницу. Что я упустил?»';
+function callRows(style){
+  const rows=callGuide.map(row=>[...row]);
+  const profile=callStyles[style];
+  if(profile){
+    [2,3,4,5,6,9].forEach((index,i)=>{rows[index]=[...profile.rows[i]]});
+    rows[1][2]='Вы остановились на Ялте или сравниваете её с другими городами? Какая площадь и сколько отдельных комнат вам нужны?';
+    rows[6][2]+=' Как давно выбираете? Вы сами ищете или вам уже кто-то помогает? Что уже присылали, чтобы я не повторял чужую подборку?';
+  }
+  rows[8][0]='Сверить запрос';rows[8][2]=recap;
+  rows[9][0]='Назначить встречу';if(profile)rows[9][2]+=' '+callGuide[9][1];
+  return rows;
+}
+function callBody(style=''){
+  return '<p class="muted">Первый контакт с покупателем</p><h1>Звонок</h1><ol class="call-list">'+callRows(style).map(([topic,q,hint],i)=>
+    '<li data-step="'+i+'"><div><span class="eyebrow">'+esc(topic)+'</span><h3>'+esc(q)+'</h3>'+
+    (i===3?'<p class="budget-check">'+esc(budgetCheck)+'</p>':'')+
+    (hint.trim()?'<details><summary>Уточнить</summary><p>'+esc(hint)+'</p></details>':'')+
+    (i===3&&callStyles[style]?.note?'<p>'+esc(callStyles[style].note)+'</p>':'')+'</div></li>').join('')+'</ol>';
+}
+function learn(k='key',idx){if(k==='books')return bookPage(idx);const c=catalog(),[name,a]=c[k]||c.key,i=Math.min(a.length-1,Math.max(0,Number(idx)||0)),x=a[i];return title('Учить','Справочник')+link('Карточки для повторения','train/cards')+chips(Object.entries(c).map(([v,[t]])=>[v,t]),k,'learn/')+'<div class="grid"><section class="stack">'+a.map((z,j)=>link(z.title||z.name||z.idea,'learn/'+k+'/'+j,'button '+(j===i?'active':''))).join('')+'</section><article class="card"><div class="eyebrow">'+esc(name)+' · '+(i+1)+' / '+a.length+'</div><h2>'+esc(x.title||x.name||x.idea)+'</h2>'+(k==='types'?btn('Вопросы для звонка',()=>openCall(x.id),'primary'):'')+rich(Object.fromEntries(Object.entries(x).filter(([v])=>!['title','name','idea'].includes(v))))+(k==='types'?note('Это рабочая гипотеза, не ярлык.'):'')+(k==='books'?rich(D.principles.filter(p=>p.source===x.id).map(p=>p.idea+' '+p.apply)):'')+'<div class="btns">'+(i?link('Предыдущая','learn/'+k+'/'+(i-1)):'')+(i<a.length-1?link('Следующая','learn/'+k+'/'+(i+1)):'')+link('Потренировать',k==='types'?'train/types':k==='reg'?'train/quiz/reg':k==='books'?'train/quiz/books':'train/cards','button primary')+'</div></article></div>'}
 function marketReady(){return (D.market.drills||[]).filter(q=>Array.isArray(q.options)&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length&&!/\[(заполнить|проверить)/i.test(JSON.stringify(q)))}
 function market(){const m=D.market;return title('Рынок Крыма','Данные по проектам','train')+card(m.fromRegulation.title,rich(m.fromRegulation.items))+m.sections.map(x=>'<details><summary>'+esc(x.title)+'</summary>'+rich({fill:x.fill,items:x.items})+'</details>').join('')+rich(m.projects||[])+card('Как добавить проект',rich(m.howToFill)+'<p>Заполни market.projects по образцу market.projectTemplate в content.json.</p><details><summary>Шаблон проекта</summary>'+rich(m.projectTemplate)+'</details>')+note(marketReady().length+' из '+m.drills.length+' вопросов готовы')+(marketReady().length?link('Потренировать','train/quiz/market'):'')}
 function searchPage(){return title('Поиск по тренажёру','','home')+'<input id="query" type="search" placeholder="Например, первый звонок" aria-label="Поисковый запрос"><div id="results" class="stack topspace"></div>'}
@@ -125,10 +144,24 @@ let prev='';
 function render(){clearInterval(timer);actions=[];const path=location.hash.replace(/^#\/?/,'')||'home',[page,k,id,filter]=path.split('/');if(prev!==path){session=null;if(page!=='daily')daily=null;window.scrollTo(0,0)}prev=path;const names={home:'Главная',learn:'Учить',train:'Тренировка',contact:'После контакта',progress:'Прогресс'};document.querySelector('#nav').innerHTML=Object.entries(names).map(([v,t])=>'<a href="#/'+v+'" class="'+((v===page||v==='train'&&['daily','market'].includes(page))?'current':'')+'">'+icon(v)+'<span>'+t+'</span></a>').join('');document.querySelector('#searchLink').style.display=['home','learn','search'].includes(page)?'grid':'none';let body;if(page==='train'){if(!k)body=menu();else if(['qual','objections','types'].includes(k)&&(!id||id==='filter'))body=indexMode(k,filter);else if(k==='quiz'&&!id)body=quizMenu();else if(['qual','objections','types','quiz','false','timeline','cards'].includes(k)){session??=make(k,id);body=['qual','objections','types'].includes(k)&&!session.obj?menu():play(session)}else body=menu()}else body=page==='learn'?learn(k,id):page==='daily'?dailyPage():page==='contact'?journal(k):page==='progress'?progress():page==='market'?market():page==='search'?searchPage():home();main.innerHTML=body;if(page==='search'){const el=document.querySelector('#query');el.oninput=()=>search(el.value);el.focus()}if(page==='daily')showElapsed()}
 function showElapsed(){const el=document.querySelector('#elapsed');if(el&&daily){const secs=Math.floor((Date.now()-daily.start)/1000);el.textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')}}
 const callDialog=document.querySelector('#callDialog');
-document.querySelector('#callOpen').onclick=()=>{
-  callDialog.querySelector('.call-body').innerHTML=callBody();
+const stylePicker=document.querySelector('#callStyle');
+stylePicker.innerHTML='<option value="">Общий</option>'+Object.entries(callStyles).map(([id,p])=>'<option value="'+esc(id)+'">'+esc(p.name)+'</option>').join('');
+function openCall(style=''){
+  stylePicker.value=style;
+  callDialog.querySelector('.call-body').innerHTML=callBody(style);
   callDialog.showModal();
   callDialog.scrollTop=0;
+}
+document.querySelector('#callOpen').onclick=()=>openCall();
+stylePicker.onchange=()=>{
+  const edge=callDialog.querySelector('.call-top').getBoundingClientRect().bottom;
+  const rows=[...callDialog.querySelectorAll('[data-step]')];
+  const anchor=rows.find(row=>row.getBoundingClientRect().bottom>edge+1);
+  const position=anchor?.getBoundingClientRect().top;
+  const expanded=rows.filter(row=>row.querySelector('details[open]')).map(row=>row.dataset.step);
+  callDialog.querySelector('.call-body').innerHTML=callBody(stylePicker.value);
+  for(const key of expanded){const detail=callDialog.querySelector('[data-step="'+key+'"] details');if(detail)detail.open=true}
+  if(anchor){const replacement=callDialog.querySelector('[data-step="'+anchor.dataset.step+'"]');callDialog.scrollTop+=replacement.getBoundingClientRect().top-Math.max(position,edge-12)}
 };
 document.querySelector('#callClose').onclick=()=>callDialog.close();
 async function start(){try{const v=localStorage.getItem(KEY);state=v?validated(JSON.parse(v)):fresh()}catch{state=fresh();notice('Не удалось прочитать сохранённый прогресс.')}try{const r=await fetch('./content.json');if(!r.ok)throw Error();D=await r.json()}catch{D=CONTENT_EMBEDDED}audit();theme();document.querySelector('#searchLink').innerHTML=icon('search');const t=document.querySelector('#theme');t.innerHTML=icon('theme');t.onclick=()=>{state.settings.theme=document.documentElement.classList.contains('dark')?'light':'dark';theme();save()};matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',theme);window.addEventListener('hashchange',render);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&prev==='home')render()});setInterval(showElapsed,1000);render();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>notice('Офлайн-кэш недоступен в этом браузере.'))}
