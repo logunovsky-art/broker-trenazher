@@ -110,35 +110,81 @@ function methodSource(ref){
   if(!ref||!/^https?:\/\//i.test(ref.url))return '';
   return '<details><summary>Метод и источник из таблицы</summary><p>Реплика адаптирована для звонка. '+esc(ref.method)+'</p><a class="minor" target="_blank" rel="noopener noreferrer" href="'+esc(ref.url)+'">Открыть источник</a></details>';
 }
-function objectionLibrary(id='',overlay=false){
-  const entry=by(D.objections,id);
-  const target=(label,key='',cls='button')=>overlay?
-    '<button type="button" class="'+cls+'" data-objection="'+esc(key)+'">'+esc(label)+'</button>':
-    link(label,'objections'+(key?'/'+key:''),cls);
+const obQuick=['expensive','think','send_selection','commission'];
+const obAliases={
+  commission:'комиссия процент вознаграждение услуги', expensive:'дорого дороговато высокая цена',
+  think:'подумаю подумать надо время', send_selection:'пришлите варианты скиньте подборку ватсап',
+  consult:'посоветоваться муж жена супруг обсудить семьей',just_looking:'присматриваюсь пока смотрим',
+  no_exclusive:'эксклюзив эксклюзивный договор',agent_already:'агент риелтор риэлтор',
+  discount:'уступка торг скидка',busy:'занят перезвоните',not_finished:'долгострой недострой',
+  self_search:'ищу самостоятельно без посредников',sell_myself:'самостоятельно без риелтора'
+};
+const obViews=Object.fromEntries(['call','base','train'].map(k=>[k,{query:'',group:'',last:''}]));
+const obNormal=s=>s.toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g,' ').trim();
+function obRows(mode){
+  const view=obViews[mode],q=obNormal(view.query),words=q.split(' ').filter(Boolean);
+  const hits=q?D.objections.map(x=>{
+    const phrase=obNormal(x.text),terms=phrase+' '+obNormal(obAliases[x.id]||'');
+    return [x,words.every(w=>terms.includes(w))?(phrase.includes(q)?3:words.every(w=>phrase.includes(w))?2:1):0];
+  }).filter(([,score])=>score).sort((a,b)=>b[1]-a[1]).map(([x])=>x):
+    view.group?D.objections.filter(x=>x.group===view.group):obQuick.map(id=>by(D.objections,id)).filter(Boolean);
+  const rows=hits.map(x=>{
+    const history=mode==='train'?state.history.filter(h=>h.mode==='objections'&&h.id===x.id):[];
+    const label=esc(x.text)+(history.length?'<small>Лучший результат · '+Math.max(...history.map(h=>h.score))+'</small>':'');
+    const attr='class="ob-row" data-ob-id="'+esc(x.id)+'"';
+    return mode==='call'?'<button type="button" '+attr+' data-objection="'+esc(x.id)+'">'+label+'</button>':
+      '<a '+attr+' href="#/'+(mode==='train'?'train/':'')+'objections/'+esc(x.id)+'">'+label+'</a>';
+  }).join('');
+  return '<h2 aria-live="polite">'+(q?'Найдено · '+hits.length:view.group?esc(view.group):'Быстрый доступ')+'</h2>'+rows+
+    (hits.length?'':'<p>Попробуйте одно слово, например «комиссия», или выберите тему.</p>');
+}
+function objectionLibrary(id='',overlay=false,training=false){
+  const mode=overlay?'call':training?'train':'base',view=obViews[mode],entry=by(D.objections,id);
   if(entry){
-    return target('‹ Все возражения','','back')+title(entry.text,entry.group||'Возражения')+
-      card('Что ответить',rich(entry.example))+(entry.alternatives||[]).map(a=>'<details><summary>'+esc(a.when)+'</summary>'+rich(a.phrase)+methodSource(a)+'</details>').join('')+methodSource(entry.reference)+card('Что выяснить',rich(entry.behind)+rich(entry.steps.clarify))+
-      '<h2>Разбор по шести шагам</h2><ol class="call-list">'+D.objectionScheme.map(s=>'<li><div><b>'+esc(s.name)+'</b>'+rich(entry.steps[s.id])+'</div></li>').join('')+'</ol>'+
-      infoBox('Где легко ошибиться',entry.trap.text)+(overlay?'':link('Отработать это возражение','train/objections/'+entry.id,'button primary'));
+    return (overlay?'<button type="button" class="back" data-objection="">‹ К списку</button>':link('‹ К списку','objections','back'))+
+      title(entry.text,entry.group)+card('Что ответить',rich(entry.example))+card('Уточнить у клиента',rich(entry.steps.clarify))+
+      (overlay?'':link('Отработать это возражение','train/objections/'+entry.id,'button primary'))+
+      (entry.alternatives||[]).map(a=>'<details><summary>'+esc(a.when)+'</summary>'+rich(a.phrase)+methodSource(a)+'</details>').join('')+
+      '<details><summary>Разбор по шести шагам</summary>'+rich(entry.behind)+'<ol class="call-list">'+D.objectionScheme.map(s=>'<li><div><b>'+esc(s.name)+'</b>'+rich(entry.steps[s.id])+'</div></li>').join('')+'</ol>'+infoBox('Где легко ошибиться',entry.trap.text)+methodSource(entry.reference)+'</details>';
   }
-  const groups=[...new Set(D.objections.map(x=>x.group||'Другие ситуации'))];
-  return title('База возражений','Покупатели и собственники')+
-    '<label class="field">Что сказал клиент?<input type="search" data-ob-search placeholder="Например, дорого или комиссия"></label>'+
-    groups.map(g=>'<section data-ob-group><h2>'+esc(g)+'</h2><div class="grid">'+D.objections.filter(x=>(x.group||'Другие ситуации')===g).map(x=>'<div data-ob-row="'+esc(x.text+' '+g+' '+x.behind+' '+(x.alternatives||[]).map(a=>a.when+' '+a.phrase).join(' '))+'">'+target(x.text,x.id)+'</div>').join('')+'</div></section>').join('')+'<p data-ob-empty hidden>Совпадений нет.</p>';
+  const groups=[...new Set(D.objections.map(x=>x.group))];
+  return '<section data-ob-mode="'+mode+'">'+title(training?'Тренировка возражений':'База возражений','',training?'train':'')+
+    '<label class="field">Что сказал клиент?<input data-ob-search type="search" value="'+esc(view.query)+'" placeholder="Например, дорого или пришлите варианты"></label>'+
+    '<div class="ob-themes" aria-label="Темы">'+['',...groups].map(g=>'<button type="button" data-ob-topic="'+esc(g)+'" aria-pressed="'+(!view.query&&view.group===g)+'">'+esc(g||'Быстрый доступ')+'</button>').join('')+'</div>'+
+    '<div data-ob-results>'+obRows(mode)+'</div>'+(training?link('Открыть базу ответов','objections')+'<details><summary>Правила регламента</summary>'+list(D.objectionRules)+'</details>':'')+'</section>';
+}
+function updateObList(root){
+  const mode=root.dataset.obMode,view=obViews[mode];
+  for(const button of root.querySelectorAll('[data-ob-topic]'))button.setAttribute('aria-pressed',String(!view.query&&button.dataset.obTopic===view.group));
+  root.querySelector('[data-ob-results]').innerHTML=obRows(mode);
+}
+function restoreObFocus(root){
+  const picker=root.querySelector('[data-ob-mode]');
+  if(!picker)return;
+  const view=obViews[picker.dataset.obMode];
+  if(view.last){const row=Array.from(picker.querySelectorAll('[data-ob-id]')).find(el=>el.dataset.obId===view.last);view.last='';row?.focus();}
 }
 document.addEventListener('input',e=>{
   if(!e.target.matches('[data-ob-search]'))return;
-  const root=e.target.closest('main,dialog'),normal=s=>s.toLowerCase().replaceAll('ё','е'),words=normal(e.target.value.trim()).split(/\s+/);
-  for(const row of root.querySelectorAll('[data-ob-row]'))row.hidden=!words.every(w=>normal(row.dataset.obRow).includes(w));
-  for(const section of root.querySelectorAll('[data-ob-group]'))section.hidden=!section.querySelector('[data-ob-row]:not([hidden])');
-  root.querySelector('[data-ob-empty]').hidden=!!root.querySelector('[data-ob-row]:not([hidden])');
+  const root=e.target.closest('[data-ob-mode]');
+  obViews[root.dataset.obMode].query=e.target.value;
+  updateObList(root);
 });
 document.addEventListener('click',e=>{
+  const root=e.target.closest('[data-ob-mode]');
+  const topic=e.target.closest('[data-ob-topic]'),row=e.target.closest('[data-ob-id]');
+  if(root&&topic){
+    Object.assign(obViews[root.dataset.obMode],{group:topic.dataset.obTopic,query:'',last:''});
+    root.querySelector('[data-ob-search]').value='';
+    updateObList(root);
+  }
+  if(root&&row)obViews[root.dataset.obMode].last=row.dataset.obId;
   const button=e.target.closest('[data-objection]');if(!button)return;
   const dialog=document.querySelector('#obDialog');
   dialog.querySelector('.call-body').innerHTML=objectionLibrary(button.dataset.objection,true);
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=0;
+  if(button.dataset.objection)dialog.querySelector('.back').focus();else restoreObFocus(dialog);
 });
 
 function quizMenu(){return title('Тесты и экзамен','Тренировка','train')+'<div class="grid">'+tile('Экзамен','20 вопросов · проходной результат 80%','train/quiz/exam')+tile('Все темы','Практика с разбором','train/quiz/all')+Object.entries(topics).filter(([k])=>quizzes(k).length).map(([k,t])=>tile(t,quizzes(k).length+' вопросов','train/quiz/'+k)).join('')+'</div>'}
@@ -176,7 +222,7 @@ window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{state=vali
 document.addEventListener('change',async e=>{if(e.target.dataset.week){state.checks[e.target.dataset.week]=e.target.checked;save()}if(e.target.id==='import'&&e.target.files[0]){try{const next=validated(JSON.parse(await e.target.files[0].text()));if(confirm('Заменить весь прогресс данными из этого файла?')){state=next;save();theme();render();notice('Прогресс загружен')}}catch{notice('Файл прогресса не прошёл проверку. Текущие записи сохранены.')}}});
 function audit(){for(const [k,a] of Object.entries(D)){if(Array.isArray(a)&&a.some(x=>x?.id)){const ids=a.map(x=>x.id);if(new Set(ids).size!==ids.length)diagnostics.push('Повтор идентификатора · '+k)}}for(const q of [...D.tests,...D.falseMarkerDrills])if(!Number.isInteger(q.answer)||!q.options?.[q.answer])diagnostics.push('Проверь ответ · '+q.id);for(const s of D.scenarios)for(const u of s.steps)for(const c of u.choices)if(!by(D.skills,c.skill)||(c.principle&&!by(D.principles,c.principle)&&!by(D.books,c.principle)))diagnostics.push('Ссылка в сценарии · '+s.id);if(diagnostics.length)console.warn(diagnostics)}
 let prev='';
-function render(){clearInterval(timer);actions=[];const path=location.hash.replace(/^#\/?/,'')||'home',[page,k,id,filter]=path.split('/');if(prev!==path){session=null;if(page!=='daily')daily=null;window.scrollTo(0,0)}prev=path;const names={home:'Главная',learn:'Учить',train:'Тренировка',contact:'После контакта',progress:'Прогресс'};document.querySelector('#nav').innerHTML=Object.entries(names).map(([v,t])=>'<a href="#/'+v+'" class="'+((v===page||v==='train'&&['daily','market'].includes(page))?'current':'')+'">'+icon(v)+'<span>'+t+'</span></a>').join('');document.querySelector('#searchLink').style.display=['home','learn','search'].includes(page)?'grid':'none';let body;if(page==='train'){if(!k)body=menu();else if(['qual','objections','types'].includes(k)&&(!id||id==='filter'))body=indexMode(k,filter);else if(k==='quiz'&&!id)body=quizMenu();else if(['qual','objections','types','quiz','false','timeline','cards'].includes(k)){session??=make(k,id);body=['qual','objections','types'].includes(k)&&!session.obj?menu():play(session)}else body=menu()}else body=page==='learn'?learn(k,id):page==='daily'?dailyPage():page==='contact'?journal(k):page==='progress'?progress():page==='objections'?objectionLibrary(k):page==='buildings'?housingView(k?decodeURIComponent(k):'',id):page==='market'?market():page==='search'?searchPage():home();main.innerHTML=body;if(page==='search'){const el=document.querySelector('#query');el.oninput=()=>search(el.value);el.focus()}if(page==='daily')showElapsed()}
+function render(){clearInterval(timer);actions=[];const path=location.hash.replace(/^#\/?/,'')||'home',[page,k,id,filter]=path.split('/');if(prev!==path){session=null;if(page!=='daily')daily=null;window.scrollTo(0,0)}prev=path;const names={home:'Главная',learn:'Учить',train:'Тренировка',contact:'После контакта',progress:'Прогресс'};document.querySelector('#nav').innerHTML=Object.entries(names).map(([v,t])=>'<a href="#/'+v+'" class="'+((v===page||v==='train'&&['daily','market'].includes(page))?'current':'')+'">'+icon(v)+'<span>'+t+'</span></a>').join('');document.querySelector('#searchLink').style.display=['home','learn','search'].includes(page)?'grid':'none';let body;if(page==='train'){if(!k)body=menu();else if(k==='objections'&&(!id||id==='filter'))body=objectionLibrary('',false,true);else if(['qual','types'].includes(k)&&(!id||id==='filter'))body=indexMode(k,filter);else if(k==='quiz'&&!id)body=quizMenu();else if(['qual','objections','types','quiz','false','timeline','cards'].includes(k)){session??=make(k,id);body=['qual','objections','types'].includes(k)&&!session.obj?menu():play(session)}else body=menu()}else body=page==='learn'?learn(k,id):page==='daily'?dailyPage():page==='contact'?journal(k):page==='progress'?progress():page==='objections'?objectionLibrary(k):page==='buildings'?housingView(k?decodeURIComponent(k):'',id):page==='market'?market():page==='search'?searchPage():home();main.innerHTML=body;restoreObFocus(main);if(page==='search'){const el=document.querySelector('#query');el.oninput=()=>search(el.value);el.focus()}if(page==='daily')showElapsed()}
 function showElapsed(){const el=document.querySelector('#elapsed');if(el&&daily){const secs=Math.floor((Date.now()-daily.start)/1000);el.textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')}}
 const callDialog=document.querySelector('#callDialog');
 const stylePicker=document.querySelector('#callStyle');

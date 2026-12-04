@@ -4,3 +4,10 @@
 .call-picker{display:grid;font-size:.85rem;font-weight:600;gap:2px}.call-picker select{font:inherit;font-size:1rem;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:4px 8px}.call-list details{padding:7px 10px}.call-list .budget-check{font-weight:600;color:var(--accent)}.call-top{z-index:1;gap:8px}
 
 .housing-row .button{width:100%;text-align:left}.housing-row small{display:block;padding:2px 12px}.housing-row[hidden],[data-project-results][hidden]{display:none}
+
+.ob-themes{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0 1rem}
+.ob-themes button{min-height:44px;padding:.45rem .8rem;width:auto}
+.ob-themes [aria-pressed=true]{background:var(--ink,#153f53);color:var(--bg,#fff)}
+.ob-row{display:flex;align-items:center;justify-content:space-between;gap:.65rem;width:100%;min-height:48px;padding:.7rem .85rem;margin:.35rem 0;border:1px solid var(--line,#adc1ca);border-radius:.7rem;color:inherit;background:var(--card,transparent);text-decoration:none;text-align:left;font:inherit}
+.ob-row::after{content:'›';margin-left:auto}
+[data-ob-mode] button:focus-visible,.ob-row:focus-visible{outline:3px solid currentColor;outline-offset:2px}
