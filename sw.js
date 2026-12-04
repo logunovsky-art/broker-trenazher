@@ -1,5 +1,5 @@
 const PREFIX='broker-yubk:'+new URL('./',self.location.href).pathname+':';
-const CACHE_VERSION=PREFIX+'v9-housing-regions';
+const CACHE_VERSION=PREFIX+'v10-crimea-areas';
 const ASSETS=['./','./index.html','./styles.css','./app.js','./complex-data.js','./complexes.js','./call-styles.js','./content.json','./manifest.json','./coast.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE_VERSION);await cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})));await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE_VERSION)await caches.delete(key);await self.clients.claim()})()));

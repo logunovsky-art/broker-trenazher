@@ -6,6 +6,16 @@ const housingRegions=[
   {id:'krasnodar',name:'Курорты Краснодарского края',projects:[]},
   {id:'altai',name:'Курорты Алтая',projects:[]}
 ];
+const crimeaAreas=[
+  ['south','ЮБК','Ялта|Алушта|Алупка|Бондаренково|Виноградное (г.о. Алушта)|Виноградное (г.о. Ялта)|Восход|Гаспра|Гурзуф|Кацивели|Кореиз|Курпаты|Ливадия|Массандра|Ореанда|Отрадное|Партенит|Семидворье|Симеиз|Форос'],
+  ['simf','Симферополь и окрестности','Симферополь|Ана-Юрт|Белоглинка|Краснолесье|Мирное|Молодёжное|Перевальное|Перово|Чистенькое'],
+  ['sevastopol','Севастополь и окрестности','Севастополь|Орловка'],
+  ['west','Евпатория, Саки и западное побережье','Евпатория|Саки|Заозёрное|Мирный|Николаевка|Новофёдоровка|Прибрежное|Фрунзе|Черноморское|Штормовое'],
+  ['sudak','Судак и окрестности','Судак|Весёлое|Морское'],
+  ['feodosia','Феодосия и окрестности','Феодосия|Береговое|Коктебель|Курортное|Орджоникидзе|Приморский'],
+  ['east','Керчь и Щёлкино','Керчь|Щёлкино'],
+  ['inland','Бахчисарай, Белогорск и Джанкой','Бахчисарай|Белогорск|Джанкой']
+].map(([id,name,towns])=>({id,name,towns:towns.split('|')}));
 const housingNorm=text=>text.toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[«»"]/g,'');
 function housingUrl(region,city='',project=''){
   return 'buildings/'+region.id+(city?'/'+encodeURIComponent(city):'')+(project?'/'+project:'');
@@ -34,25 +44,34 @@ function housingView(city='',id='',overlay=false,region=housingRegions[0]){
       (project.note?'<details><summary>Что уточнить</summary><p>'+esc(project.note)+'</p></details>':'')+'</article>';
   }
   const inCity=items.length>0;
+  const areas=region.id==='crimea'?crimeaAreas:[];
+  const area=areas.find(a=>a.id===city);
+  const parent=areas.find(a=>a.towns.includes(city));
+  const top=!inCity&&!area;
   const byName=(a,b)=>housingSort.compare(housingKey(a.name),housingKey(b.name))||housingSort.compare(a.city,b.city);
   const row=(text,c,id='',sub='')=>'<div class="housing-row" data-match="'+esc(housingNorm(text+' '+sub))+'">'+go(text,c,id,'button')+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>';
-  const allProjects=[...(inCity?items:region.projects)].sort(byName);
-  return (inCity?go('‹ Все города','','','back'):overlay?'':link('‹ Все регионы','buildings','back'))+title(inCity?city:region.name,inCity?'Комплексов в таблице · '+items.length:'Справочник брокера')+
-    '<label class="field">'+(inCity?'Найти комплекс':'Найти город или комплекс')+'<input type="search" data-housing-search></label>'+
-    (!inCity?'<h2 data-city-heading>Города и посёлки</h2><div class="grid">'+housingCities.map(c=>row(c,c)).join('')+'</div>':'')+
-    '<section data-project-results '+(inCity?'':'hidden')+'><h2>Комплексы</h2><div class="grid">'+allProjects.map(x=>row(x.name,x.city,x.id,inCity?'':x.city)).join('')+'</div></section><p data-no-hits hidden>Совпадений нет.</p>';
+  const allProjects=(inCity?items:region.projects.filter(x=>!area||area.towns.includes(x.city))).slice().sort(byName);
+  const back=area?go('‹ Крым','','','back'):inCity?go('‹ '+(parent?.name||region.name),parent?.id||'','','back'):overlay?'':link('‹ Все регионы','buildings','back');
+  const locations=area?housingCities.filter(c=>area.towns.includes(c)):housingCities;
+  const towns='<div class="grid">'+locations.map(c=>row(c,c)).join('')+'</div>';
+  return back+title(inCity?city:area?.name||region.name,top?'Выберите направление':'Комплексов · '+allProjects.length)+
+    '<label class="field">'+(inCity?'Найти комплекс':'Найти город, посёлок или ЖК')+'<input type="search" data-housing-search></label>'+
+    (top?'<section data-directions>'+(areas.length?'<div class="grid">'+areas.map(a=>go(a.name,a.id)).join('')+'</div>':towns)+'</section>':'')+
+    (area?'<details><summary>Выбрать город или посёлок</summary>'+towns+'</details>':'')+
+    '<section data-project-results '+(top?'hidden':'')+'><h2>Комплексы</h2><div class="grid">'+allProjects.map(x=>row(x.name,x.city,x.id,inCity?'':x.city)).join('')+'</div></section><p data-no-hits hidden>Совпадений нет.</p>';
+
 }
 document.addEventListener('input',event=>{
   if(!event.target.matches('[data-housing-search]'))return;
   const root=event.target.closest('main,dialog'),q=housingNorm(event.target.value.trim());
-  const projects=root.querySelector('[data-project-results]'),heading=root.querySelector('[data-city-heading]');
-  if(heading)projects.hidden=!q;
+  const projects=root.querySelector('[data-project-results]'),heading=root.querySelector('[data-directions]');
+  if(heading){projects.hidden=!q;heading.hidden=!!q;}
   let visible=0;
   for(const row of root.querySelectorAll('.housing-row')){
     row.hidden=!row.dataset.match.includes(q);
     if(!row.hidden&&!row.closest('[hidden]'))visible++;
   }
-  if(heading)heading.hidden=!heading.nextElementSibling.querySelector('.housing-row:not([hidden])');
+  if(heading&&!q)visible=1;
   root.querySelector('[data-no-hits]').hidden=visible>0;
 });
 function showHousingDialog(city='',id=''){
