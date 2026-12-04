@@ -64,30 +64,28 @@ function bookPage(idx){
     '<details><summary>Источники по книге</summary>'+safeSources+'</details></article>';
 }
 const callGuide=[
-  ['Город клиента','Вы сами из какого города?','Какие города или районы рассматриваете?'],
-  ['История поиска','Как давно смотрите? Что уже успели посмотреть?','Что понравилось на просмотре, а что сразу отпало?'],
-  ['Другие специалисты','Сами подбираете варианты или уже работаете с кем-то из риелторов?','Что вам уже присылали, чтобы я не повторял подборку?'],
-  ['Решение','Кто вместе с вами принимает окончательное решение о покупке?','Кого стоит пригласить на просмотр?'],
-  ['Приезд','Планируете выбирать удалённо или приедете на просмотры? Когда сможете приехать?','Сколько времени у вас будет на месте?'],
-  ['Срок покупки','Вы пока присматриваетесь или уже готовы покупать?','Если вариант подойдёт, когда сможете выйти на сделку?'],
-  ['Бюджет','На какую сумму ориентируемся за всю покупку?','Это полная стоимость покупки или сумма на руках? Как планируете платить — своими средствами, в ипотеку или в рассрочку? Какой первый взнос комфортен? Нужно ли включить ремонт и оформление?'],
-  ['Готовность денег','Какая часть суммы уже доступна?','Остальное на вкладе, ожидаете продажу недвижимости или решение банка? Когда сможете воспользоваться средствами?'],
-  ['Семейная ипотека','Если рассматриваете семейную ипотеку, у вас есть дети?','Какого они возраста?'],
-  ['Сравнение','С каким вариантом сейчас сравниваете эту квартиру?','Чем он вам больше подходит?'],
-  ['Работа с одним брокером','Что вам нужно от меня, чтобы вы были готовы вести подбор только со мной?'],
-  ['Обратная связь','Я пришлю [что] до [время]. Давайте [дата] в [время] встретимся у [место] и посмотрим [объект]. Вам удобно?','Перед договорённостью сверь запрос: «Вы ищете … для …, важно …, бюджет …, срок … . Что я упустил?» Для удалённого просмотра согласуй дату, время и канал следующего звонка.']
+  ['1.', 'Из какого города?'],
+  ['1.1', 'ЦЕЛЬ ПОКУПКИ?', 0],
+  ['2.', 'Как давно смотрите, что уже смотрели?'],
+  ['3.', 'С кем работаете?'],
+  ['4.', 'Кто принимает решение (ЛПР)?', 3],
+  ['5.', 'Удалённо или когда приедете?'],
+  ['6.', 'Когда покупать или просто смотрите?'],
+  ['7.', 'Сколько денег?', 1],
+  ['8.', 'Где деньги?', 2],
+  ['9.', 'Дети есть? (семейная ипотека)'],
+  ['10.', 'С чем сравниваете?', 4],
+  ['11.', 'Что нужно, чтобы вы работали только со мной?'],
+  ['12.', 'Договорённость на обратную связь — конкретика!', 5]
 ];
-const profilePrompts={'Город клиента':0,'Бюджет':1,'Готовность денег':2,'Решение':3,'Сравнение':4,'Обратная связь':5};
 function callBody(style=''){
   const profile=callStyles[style];
-  return '<p class="muted">Первый контакт с покупателем</p><h1>Звонок</h1><p>Расскажите, с чего всё началось? Почему задумались о покупке именно сейчас?</p><ol class="call-list">'+callGuide.map(([topic,q,hint],i)=>{
-    const variant=profile?.rows[profilePrompts[topic]];
-    const extras=[hint,i===0?'Для жизни, отдыха или сдачи? Какая площадь и сколько отдельных комнат вам нужны? Что ещё обязательно?':'',...(variant?.slice(1)||[]),topic==='Бюджет'?profile?.note:''].filter(Boolean);
-    return '<li data-step="'+i+'"><div><span class="eyebrow">'+esc(topic)+'</span><h3>'+esc(q)+'</h3>'+
-      (i===0?'<h3>1.1 Цель покупки</h3><p>Для кого выбираете квартиру и как планируете ею пользоваться?</p>':'')+
-      (extras.length?'<details><summary>Уточнить</summary>'+extras.map(line=>'<p>'+esc(line)+'</p>').join('')+'</details>':'')+
-      (i===0?'<button type="button" data-open-housing>Посмотреть ЖК</button>':'')+'</div></li>';
-  }).join('')+'</ol>';
+  const questions=callGuide.map(([number,question,variant])=>{
+    const prompts=profile?.rows[variant]?.slice(1).filter(Boolean)||[];
+    return '<li data-step="'+number+'"><div><h3>'+number+' '+esc(question)+'</h3>'+
+      (prompts.length?'<details><summary>Уточнить</summary>'+prompts.map(p=>'<p>'+esc(p)+'</p>').join('')+'</details>':'')+'</div></li>';
+  }).join('');
+  return '<h1>Звонок</h1><ul class="call-list call-script">'+questions+'</ul><button type="button" data-open-housing>Посмотреть ЖК</button>';
 }
 function learn(k='key',idx){if(k==='objections')return objectionLibrary();if(k==='books')return bookPage(idx);const c=catalog(),[name,a]=c[k]||c.key,i=Math.min(a.length-1,Math.max(0,Number(idx)||0)),x=a[i];return title('Учить','Справочник')+link('База возражений','objections')+link('Карточки для повторения','train/cards')+chips(Object.entries(c).map(([v,[t]])=>[v,t]),k,'learn/')+'<div class="grid"><section class="stack">'+a.map((z,j)=>link(z.title||z.name||z.idea,'learn/'+k+'/'+j,'button '+(j===i?'active':''))).join('')+'</section><article class="card"><div class="eyebrow">'+esc(name)+' · '+(i+1)+' / '+a.length+'</div><h2>'+esc(x.title||x.name||x.idea)+'</h2>'+(k==='types'?btn('Вопросы для звонка',()=>openCall(x.id),'primary'):'')+rich(Object.fromEntries(Object.entries(x).filter(([v])=>!['title','name','idea'].includes(v))))+(k==='types'?note('Это рабочая гипотеза, не ярлык.'):'')+(k==='books'?rich(D.principles.filter(p=>p.source===x.id).map(p=>p.idea+' '+p.apply)):'')+'<div class="btns">'+(i?link('Предыдущая','learn/'+k+'/'+(i-1)):'')+(i<a.length-1?link('Следующая','learn/'+k+'/'+(i+1)):'')+link('Потренировать',k==='types'?'train/types':k==='reg'?'train/quiz/reg':k==='books'?'train/quiz/books':'train/cards','button primary')+'</div></article></div>'}
 function marketReady(){return (D.market.drills||[]).filter(q=>Array.isArray(q.options)&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length&&!/\[(заполнить|проверить)/i.test(JSON.stringify(q)))}

@@ -17,3 +17,4 @@
   #nav a[href="#/buildings"]{grid-column:1/-1;grid-row:1;flex-direction:row;gap:8px;min-height:44px;border-bottom:1px solid var(--line);font-size:.92rem}
   main{padding-bottom:calc(145px + env(safe-area-inset-bottom))}
 }
+.call-script li::before{content:none}
