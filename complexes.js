@@ -1,15 +1,28 @@
 const housingSort=new Intl.Collator('ru',{sensitivity:'base',numeric:true,ignorePunctuation:true});
 const housingKey=name=>name.replace(/^(?:(?:жк|ак|жилой комплекс|апарт-комплекс|апартаментный комплекс|апарт-отель|клубный дом)\s+)+/iu,'').replace(/^[«"„]+/u,'');
-const housingCities=[...new Set(housingProjects.map(item=>item.city))].sort(housingSort.compare);
+const housingRegions=[
+  {id:'crimea',name:'Крым',projects:housingProjects},
+  {id:'north-caucasus',name:'Курорты Северного Кавказа',projects:[]},
+  {id:'krasnodar',name:'Курорты Краснодарского края',projects:[]},
+  {id:'altai',name:'Курорты Алтая',projects:[]}
+];
 const housingNorm=text=>text.toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[«»"]/g,'');
-function housingUrl(city='',project=''){
-  return 'buildings'+(city?'/'+encodeURIComponent(city):'')+(project?'/'+project:'');
+function housingUrl(region,city='',project=''){
+  return 'buildings/'+region.id+(city?'/'+encodeURIComponent(city):'')+(project?'/'+project:'');
 }
-function housingView(city='',id='',overlay=false){
+function housingCatalog(key='',city='',project=''){
+  if(!key)return title('Новостройки','Выберите регион')+'<div class="stack">'+housingRegions.map(r=>link(r.name+(r.projects.length?'':' · пока без объектов'),housingUrl(r))).join('')+'</div>';
+  const region=housingRegions.find(r=>r.id===key);
+  if(!region)return housingView(decodeURIComponent(key),city);
+  if(!region.projects.length)return link('‹ Все регионы','buildings','back')+title(region.name,'Новостройки')+'<p>В этом разделе пока нет комплексов.</p>';
+  return housingView(decodeURIComponent(city),project,false,region);
+}
+function housingView(city='',id='',overlay=false,region=housingRegions[0]){
+  const housingCities=[...new Set(region.projects.map(item=>item.city))].sort(housingSort.compare);
   const go=(label,c='',p='',cls='button')=>overlay?
     '<button type="button" class="'+cls+'" data-city="'+esc(c)+'" data-project="'+esc(p)+'">'+esc(label)+'</button>':
-    link(label,housingUrl(c,p),cls);
-  const items=housingProjects.filter(x=>x.city===city);
+    link(label,housingUrl(region,c,p),cls);
+  const items=region.projects.filter(x=>x.city===city);
   const project=items.find(x=>x.id===id);
   if(project){
     const pairs=[['Корпуса и этажность',project.scale],['Инфраструктура',project.infra],['Управление',project.mgmt]].filter(([,v])=>v);
@@ -23,8 +36,8 @@ function housingView(city='',id='',overlay=false){
   const inCity=items.length>0;
   const byName=(a,b)=>housingSort.compare(housingKey(a.name),housingKey(b.name))||housingSort.compare(a.city,b.city);
   const row=(text,c,id='',sub='')=>'<div class="housing-row" data-match="'+esc(housingNorm(text+' '+sub))+'">'+go(text,c,id,'button')+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>';
-  const allProjects=[...(inCity?items:housingProjects)].sort(byName);
-  return (inCity?go('‹ Все города','','','back'):'')+title(inCity?city:'Новостройки Крыма',inCity?'Комплексов в таблице · '+items.length:'Справочник брокера')+
+  const allProjects=[...(inCity?items:region.projects)].sort(byName);
+  return (inCity?go('‹ Все города','','','back'):overlay?'':link('‹ Все регионы','buildings','back'))+title(inCity?city:region.name,inCity?'Комплексов в таблице · '+items.length:'Справочник брокера')+
     '<label class="field">'+(inCity?'Найти комплекс':'Найти город или комплекс')+'<input type="search" data-housing-search></label>'+
     (!inCity?'<h2 data-city-heading>Города и посёлки</h2><div class="grid">'+housingCities.map(c=>row(c,c)).join('')+'</div>':'')+
     '<section data-project-results '+(inCity?'':'hidden')+'><h2>Комплексы</h2><div class="grid">'+allProjects.map(x=>row(x.name,x.city,x.id,inCity?'':x.city)).join('')+'</div></section><p data-no-hits hidden>Совпадений нет.</p>';
