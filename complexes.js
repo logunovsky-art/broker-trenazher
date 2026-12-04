@@ -2,7 +2,7 @@ const housingSort=new Intl.Collator('ru',{sensitivity:'base',numeric:true,ignore
 const housingKey=name=>name.replace(/^(?:(?:жк|ак|жилой комплекс|апарт-комплекс|апартаментный комплекс|апарт-отель|клубный дом)\s+)+/iu,'').replace(/^[«"„]+/u,'');
 const housingRegions=[
   {id:'crimea',name:'Крым',projects:housingProjects},
-  {id:'north-caucasus',name:'Курорты Северного Кавказа',projects:[]},
+  {id:'north-caucasus',name:'Курорты Северного Кавказа',projects:kmvProjects},
   {id:'krasnodar',name:'Курорты Краснодарского края',projects:[]},
   {id:'altai',name:'Курорты Алтая',projects:[]}
 ];
@@ -16,6 +16,7 @@ const crimeaAreas=[
   ['east','Керчь и Щёлкино','Керчь|Щёлкино'],
   ['inland','Бахчисарай, Белогорск и Джанкой','Бахчисарай|Белогорск|Джанкой']
 ].map(([id,name,towns])=>({id,name,towns:towns.split('|')}));
+const kmvAreas=[{"id": "georgievsk", "name": "Георгиевск", "towns": ["Георгиевск"]}, {"id": "essentuki", "name": "Ессентуки и окрестности", "towns": ["Ессентуки", "Ессентукская (станица, Предгорный м.о.)"]}, {"id": "zheleznovodsk", "name": "Железноводск и окрестности", "towns": ["Железноводск", "Железноводский (посёлок, Предгорный м.о.)", "Иноземцево (посёлок, г.о. Железноводск)"]}, {"id": "kislovodsk", "name": "Кисловодск", "towns": ["Кисловодск"]}, {"id": "lermontov", "name": "Лермонтов", "towns": ["Лермонтов"]}, {"id": "minvody", "name": "Минеральные Воды", "towns": ["Минеральные Воды"]}, {"id": "pyatigorsk", "name": "Пятигорск и окрестности", "towns": ["Пятигорск", "Этока (село, Предгорный м.о.)"]}];
 const housingNorm=text=>text.toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[«»"]/g,'');
 function housingUrl(region,city='',project=''){
   return 'buildings/'+region.id+(city?'/'+encodeURIComponent(city):'')+(project?'/'+project:'');
@@ -35,26 +36,26 @@ function housingView(city='',id='',overlay=false,region=housingRegions[0]){
   const items=region.projects.filter(x=>x.city===city);
   const project=items.find(x=>x.id===id);
   if(project){
-    const pairs=[['Корпуса и этажность',project.scale],['Инфраструктура',project.infra],['Управление',project.mgmt]].filter(([,v])=>v);
+    const pairs=[['Адрес',project.address],['Застройщик',project.developer],['Тип',project.kind],['Корпуса и этажность',project.scale],['Срок и стадия по таблице',project.stage],['Инфраструктура',project.infra],['Управление',project.mgmt]].filter(([,v])=>v);
     const description=project.summary||pairs.map(([label,value])=>label+' — '+value).join('. ')||'Описание в таблице пока не заполнено.';
     return go('‹ '+city,city,'','back')+title(project.name,city)+
       '<article class="card reading"><p>'+esc(description)+'</p>'+
       (project.site?'<p><a class="button primary" href="'+esc(project.site)+'" target="_blank" rel="noopener noreferrer">Открыть сайт из таблицы</a></p>':'<p class="muted">Официальный сайт в таблице не указан.</p>')+
       (pairs.length?'<details><summary>Характеристики</summary>'+pairs.map(([k,v])=>'<p><b>'+esc(k)+'</b><br>'+esc(v)+'</p>').join('')+'</details>':'')+
-      (project.note?'<details><summary>Что уточнить</summary><p>'+esc(project.note)+'</p></details>':'')+'</article>';
+      (project.source?'<details><summary>Источник и дата</summary><p>'+esc(project.source)+'</p></details>':'')+(project.note?'<details><summary>Что уточнить</summary><p>'+esc(project.note)+'</p></details>':'')+'</article>';
   }
   const inCity=items.length>0;
-  const areas=region.id==='crimea'?crimeaAreas:[];
+  const areas=region.id==='crimea'?crimeaAreas:region.id==='north-caucasus'?kmvAreas:[];
   const area=areas.find(a=>a.id===city);
   const parent=areas.find(a=>a.towns.includes(city));
   const top=!inCity&&!area;
   const byName=(a,b)=>housingSort.compare(housingKey(a.name),housingKey(b.name))||housingSort.compare(a.city,b.city);
   const row=(text,c,id='',sub='')=>'<div class="housing-row" data-match="'+esc(housingNorm(text+' '+sub))+'">'+go(text,c,id,'button')+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>';
   const allProjects=(inCity?items:region.projects.filter(x=>!area||area.towns.includes(x.city))).slice().sort(byName);
-  const back=area?go('‹ Крым','','','back'):inCity?go('‹ '+(parent?.name||region.name),parent?.id||'','','back'):overlay?'':link('‹ Все регионы','buildings','back');
+  const back=area?go('‹ '+region.name,'','','back'):inCity?go('‹ '+(parent?.name||region.name),parent?.id||'','','back'):overlay?'':link('‹ Все регионы','buildings','back');
   const locations=area?housingCities.filter(c=>area.towns.includes(c)):housingCities;
   const towns='<div class="grid">'+locations.map(c=>row(c,c)).join('')+'</div>';
-  return back+title(inCity?city:area?.name||region.name,top?'Выберите направление':'Комплексов · '+allProjects.length)+
+  return back+title(inCity?city:area?.name||region.name,top?(region.id==='north-caucasus'?'Кавказские Минеральные Воды · выберите направление':'Выберите направление'):'Комплексов · '+allProjects.length)+
     '<label class="field">'+(inCity?'Найти комплекс':'Найти город, посёлок или ЖК')+'<input type="search" data-housing-search></label>'+
     (top?'<section data-directions>'+(areas.length?'<div class="grid">'+areas.map(a=>go(a.name,a.id)).join('')+'</div>':towns)+'</section>':'')+
     (area?'<details><summary>Выбрать город или посёлок</summary>'+towns+'</details>':'')+
