@@ -18,6 +18,10 @@ const crimeaAreas=[
 ].map(([id,name,towns])=>({id,name,towns:towns.split('|')}));
 const kmvAreas=[{"id": "georgievsk", "name": "Георгиевск", "towns": ["Георгиевск"]}, {"id": "essentuki", "name": "Ессентуки и окрестности", "towns": ["Ессентуки", "Ессентукская (станица, Предгорный м.о.)"]}, {"id": "zheleznovodsk", "name": "Железноводск и окрестности", "towns": ["Железноводск", "Железноводский (посёлок, Предгорный м.о.)", "Иноземцево (посёлок, г.о. Железноводск)"]}, {"id": "kislovodsk", "name": "Кисловодск", "towns": ["Кисловодск"]}, {"id": "lermontov", "name": "Лермонтов", "towns": ["Лермонтов"]}, {"id": "minvody", "name": "Минеральные Воды", "towns": ["Минеральные Воды"]}, {"id": "pyatigorsk", "name": "Пятигорск и окрестности", "towns": ["Пятигорск", "Этока (село, Предгорный м.о.)"]}];
 const housingNorm=text=>text.toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[«»"]/g,'');
+// Reviewed against the project's management field, description and notes in the supplied tables.
+const hotelManaged=new Set(['17c4d3260d40','08634f1a769f','a7a0d397bb98','75a973957969','5c1cdff4986c','dc44a4a1b5ec','2d9a6123e8f9','20dc0b44df5c','c5d4575a43f2']);
+const firstCoast=new Set(['6c1038f5fc9f','039d5d33e7df','75a973957969','701cfb628528']);
+const housingSelections=new Map();
 function housingUrl(region,city='',project=''){
   return 'buildings/'+region.id+(city?'/'+encodeURIComponent(city):'')+(project?'/'+project:'');
 }
@@ -52,28 +56,40 @@ function housingView(city='',id='',overlay=false,region=housingRegions[0]){
   const byName=(a,b)=>housingSort.compare(housingKey(a.name),housingKey(b.name))||housingSort.compare(a.city,b.city);
   const row=(text,c,id='',sub='')=>'<div class="housing-row" data-match="'+esc(housingNorm(text+' '+sub))+'">'+go(text,c,id,'button')+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>';
   const allProjects=(inCity?items:region.projects.filter(x=>!area||area.towns.includes(x.city))).slice().sort(byName);
+  const scope=(overlay?'call-':'catalog-')+region.id;
+  const selection=housingSelections.get(scope)||{};
+  const matches=x=>(!selection.hotel||hotelManaged.has(x.id))&&(!selection.coast||firstCoast.has(x.id));
+  const filtered=allProjects.filter(matches);
+  const active=selection.hotel||selection.coast;
+  const toggle=(key,label)=>'<label><input type="checkbox" data-housing-filter="'+key+'"'+(selection[key]?' checked':'')+'> '+label+'</label>';
   const back=area?go('‹ '+region.name,'','','back'):inCity?go('‹ '+(parent?.name||region.name),parent?.id||'','','back'):overlay?'':link('‹ Все регионы','buildings','back');
   const locations=area?housingCities.filter(c=>area.towns.includes(c)):housingCities;
   const towns='<div class="grid">'+locations.map(c=>row(c,c)).join('')+'</div>';
-  return back+title(inCity?city:area?.name||region.name,top?(region.id==='north-caucasus'?'Кавказские Минеральные Воды · выберите направление':'Выберите направление'):'Комплексов · '+allProjects.length)+
+  return '<section data-housing-scope="'+scope+'" data-housing-top="'+top+'">'+back+title(inCity?city:area?.name||region.name,top?(region.id==='north-caucasus'?'Кавказские Минеральные Воды · выберите направление':'Выберите направление'):'Комплексов · '+allProjects.length)+
     '<label class="field">'+(inCity?'Найти комплекс':'Найти город, посёлок или ЖК')+'<input type="search" data-housing-search></label>'+
-    (top?'<section data-directions>'+(areas.length?'<div class="grid">'+areas.map(a=>go(a.name,a.id)).join('')+'</div>':towns)+'</section>':'')+
-    (area?'<details><summary>Выбрать город или посёлок</summary>'+towns+'</details>':'')+
-    '<section data-project-results '+(top?'hidden':'')+'><h2>Комплексы</h2><div class="grid">'+allProjects.map(x=>row(x.name,x.city,x.id,inCity?'':x.city)).join('')+'</div></section><p data-no-hits hidden>Совпадений нет.</p>';
+    '<div class="housing-filters">'+toggle('hotel','Управление отельером')+toggle('coast','Первая береговая линия')+'</div>'+
+    (top?'<section data-directions '+(active?'hidden':'')+'>'+(areas.length?'<div class="grid">'+areas.map(a=>go(a.name,a.id)).join('')+'</div>':towns)+'</section>':'')+
+    (area?'<details data-towns '+(active?'hidden':'')+'><summary>Выбрать город или посёлок</summary>'+towns+'</details>':'')+
+    '<section data-project-results '+(top&&!active?'hidden':'')+'><h2>Комплексы</h2><div class="grid">'+allProjects.map(x=>'<div data-hotel="'+hotelManaged.has(x.id)+'" data-coast="'+firstCoast.has(x.id)+'" '+(matches(x)?'':'hidden')+'>'+row(x.name,x.city,x.id,inCity?'':x.city)+'</div>').join('')+'</div></section><p data-no-hits '+(active&&!filtered.length?'':'hidden')+'>По выбранным условиям совпадений нет.</p></section>';
 
 }
 document.addEventListener('input',event=>{
-  if(!event.target.matches('[data-housing-search]'))return;
-  const root=event.target.closest('main,dialog'),q=housingNorm(event.target.value.trim());
-  const projects=root.querySelector('[data-project-results]'),heading=root.querySelector('[data-directions]');
-  if(heading){projects.hidden=!q;heading.hidden=!!q;}
-  let visible=0;
-  for(const row of root.querySelectorAll('.housing-row')){
-    row.hidden=!row.dataset.match.includes(q);
-    if(!row.hidden&&!row.closest('[hidden]'))visible++;
+  const root=event.target.closest('[data-housing-scope]');
+  if(!root||!event.target.matches('[data-housing-search],[data-housing-filter]'))return;
+  const q=housingNorm(root.querySelector('[data-housing-search]').value.trim());
+  const hotel=root.querySelector('[data-housing-filter="hotel"]').checked;
+  const coast=root.querySelector('[data-housing-filter="coast"]').checked;
+  housingSelections.set(root.dataset.housingScope,{hotel,coast});
+  const filtering=Boolean(q||hotel||coast);
+  const projects=root.querySelector('[data-project-results]');
+  projects.hidden=root.dataset.housingTop==='true'&&!filtering;
+  for(const menu of root.querySelectorAll('[data-directions],[data-towns]'))menu.hidden=filtering;
+  let count=0;
+  for(const item of projects.querySelectorAll('[data-hotel]')){
+    item.hidden=(hotel&&item.dataset.hotel!=='true')||(coast&&item.dataset.coast!=='true')||!item.firstElementChild.dataset.match.includes(q);
+    if(!item.hidden)count++;
   }
-  if(heading&&!q)visible=1;
-  root.querySelector('[data-no-hits]').hidden=visible>0;
+  root.querySelector('[data-no-hits]').hidden=projects.hidden||count>0;
 });
 function showHousingDialog(city='',id=''){
   const dialog=document.querySelector('#housingDialog');
