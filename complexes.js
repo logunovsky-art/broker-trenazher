@@ -2,9 +2,9 @@ const housingSort=new Intl.Collator('ru',{sensitivity:'base',numeric:true,ignore
 const housingKey=name=>name.replace(/^(?:(?:жк|ак|жилой комплекс|апарт-комплекс|апартаментный комплекс|апарт-отель|клубный дом)\s+)+/iu,'').replace(/^[«"„]+/u,'');
 const housingRegions=[
   {id:'crimea',name:'Крым',projects:housingProjects},
-  {id:'north-caucasus',name:'Курорты Северного Кавказа',projects:kmvProjects},
-  {id:'krasnodar',name:'Курорты Краснодарского края',projects:[]},
-  {id:'altai',name:'Курорты Алтая',projects:[]}
+  {id:'north-caucasus',name:'Кавказские Минеральные Воды (КМВ)',projects:kmvProjects},
+  {id:'krasnodar',name:'Курорты Краснодарского края',projects:[],places:['Анапа','Геленджик','Голубицкая (станица)','Сочи']},
+  {id:'altai',name:'Курорты Алтая',projects:[],places:['Белокуриха','Манжерок']}
 ];
 const crimeaAreas=[
   ['south','ЮБК','Ялта|Алушта|Алупка|Бондаренково|Виноградное (г.о. Алушта)|Виноградное (г.о. Ялта)|Восход|Гаспра|Гурзуф|Кацивели|Кореиз|Курпаты|Ливадия|Массандра|Ореанда|Отрадное|Партенит|Семидворье|Симеиз|Форос'],
@@ -26,10 +26,21 @@ function housingUrl(region,city='',project=''){
   return 'buildings/'+region.id+(city?'/'+encodeURIComponent(city):'')+(project?'/'+project:'');
 }
 function housingCatalog(key='',city='',project=''){
-  if(!key)return title('Новостройки','Выберите регион')+'<div class="stack">'+housingRegions.map(r=>link(r.name+(r.projects.length?'':' · пока без объектов'),housingUrl(r))).join('')+'</div>';
+  const skiPlaces=['Архыз','Домбай','Красная Поляна','Манжерок','Шерегеш','Эльбрус'];
+  if(!key)return title('Новостройки','Выберите направление')+'<div class="stack">'+housingRegions.map(r=>link(r.name+(r.projects.length?'':' · пока без объектов'),housingUrl(r))).join('')+link('Горнолыжные курорты','buildings/ski')+'</div>';
+  if(key==='ski'){
+    const resort=decodeURIComponent(city);
+    if(!resort)return link('‹ Все направления','buildings','back')+title('Горнолыжные курорты')+'<div class="grid">'+skiPlaces.map(name=>link(name,'buildings/ski/'+encodeURIComponent(name))).join('')+'</div>';
+    const matches=housingRegions.flatMap(r=>r.projects.filter(p=>p.skiResort===resort).map(p=>({p,r}))).sort((a,b)=>housingSort.compare(housingKey(a.p.name),housingKey(b.p.name)));
+    return link('‹ Горнолыжные курорты','buildings/ski','back')+title(resort,'Горнолыжные курорты')+(matches.length?'<div class="grid">'+matches.map(({p,r})=>link(p.name,housingUrl(r,p.city,p.id))).join('')+'</div>':'<p>Комплексы этого курорта пока не добавлены.</p>');
+  }
   const region=housingRegions.find(r=>r.id===key);
   if(!region)return housingView(decodeURIComponent(key),city);
-  if(!region.projects.length)return link('‹ Все регионы','buildings','back')+title(region.name,'Новостройки')+'<p>В этом разделе пока нет комплексов.</p>';
+  if(!region.projects.length){
+    const place=decodeURIComponent(city);
+    if(place)return link('‹ '+region.name,housingUrl(region),'back')+title(place,region.name)+'<p>Комплексы пока не добавлены.</p>';
+    return link('‹ Все регионы','buildings','back')+title(region.name,'Выберите город или курорт')+'<div class="grid">'+(region.places||[]).map(name=>link(name,housingUrl(region,name))).join('')+'</div><p>Комплексы пока не добавлены.</p>';
+  }
   return housingView(decodeURIComponent(city),project,false,region);
 }
 function housingView(city='',id='',overlay=false,region=housingRegions[0]){
