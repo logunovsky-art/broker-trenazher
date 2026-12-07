@@ -4,7 +4,8 @@ const housingRegions=[
   {id:'crimea',name:'Крым',projects:housingProjects},
   {id:'north-caucasus',name:'Кавказские Минеральные Воды (КМВ)',projects:kmvProjects},
   {id:'krasnodar',name:'Курорты Краснодарского края',projects:[],places:['Анапа','Геленджик','Голубицкая (станица)','Сочи']},
-  {id:'altai',name:'Курорты Алтая',projects:[],places:['Белокуриха','Манжерок']}
+  {id:'altai',name:'Курорты Алтая',projects:resortProjects.filter(p=>p.city!=='Шерегеш')},
+  {id:'sheregesh',name:'Шерегеш',projects:resortProjects.filter(p=>p.city==='Шерегеш')}
 ];
 const crimeaAreas=[
   ['south','ЮБК','Ялта|Алушта|Алупка|Бондаренково|Виноградное (г.о. Алушта)|Виноградное (г.о. Ялта)|Восход|Гаспра|Гурзуф|Кацивели|Кореиз|Курпаты|Ливадия|Массандра|Ореанда|Отрадное|Партенит|Семидворье|Симеиз|Форос'],
@@ -19,14 +20,14 @@ const crimeaAreas=[
 const kmvAreas=[{"id": "georgievsk", "name": "Георгиевск", "towns": ["Георгиевск"]}, {"id": "essentuki", "name": "Ессентуки и окрестности", "towns": ["Ессентуки", "Ессентукская (станица, Предгорный м.о.)"]}, {"id": "zheleznovodsk", "name": "Железноводск и окрестности", "towns": ["Железноводск", "Железноводский (посёлок, Предгорный м.о.)", "Иноземцево (посёлок, г.о. Железноводск)"]}, {"id": "kislovodsk", "name": "Кисловодск", "towns": ["Кисловодск"]}, {"id": "lermontov", "name": "Лермонтов", "towns": ["Лермонтов"]}, {"id": "minvody", "name": "Минеральные Воды", "towns": ["Минеральные Воды"]}, {"id": "pyatigorsk", "name": "Пятигорск и окрестности", "towns": ["Пятигорск", "Этока (село, Предгорный м.о.)"]}];
 const housingNorm=text=>text.toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[«»"]/g,'');
 // Reviewed against the project's management field, description and notes in the supplied tables.
-const hotelManaged=new Set(['17c4d3260d40','08634f1a769f','a7a0d397bb98','75a973957969','5c1cdff4986c','dc44a4a1b5ec','2d9a6123e8f9','20dc0b44df5c','c5d4575a43f2']);
+const hotelManaged=new Set(['e5fc176da720','17c4d3260d40','08634f1a769f','a7a0d397bb98','75a973957969','5c1cdff4986c','dc44a4a1b5ec','2d9a6123e8f9','20dc0b44df5c','c5d4575a43f2']);
 const firstCoast=new Set(['6c1038f5fc9f','039d5d33e7df','75a973957969','701cfb628528']);
 const housingSelections=new Map();
 function housingUrl(region,city='',project=''){
   return 'buildings/'+region.id+(city?'/'+encodeURIComponent(city):'')+(project?'/'+project:'');
 }
 function housingCatalog(key='',city='',project=''){
-  const skiPlaces=['Архыз','Домбай','Красная Поляна','Манжерок','Шерегеш','Эльбрус'];
+  const skiPlaces=['Архыз','Белокуриха','Домбай','Красная Поляна','Манжерок','Шерегеш','Эльбрус'];
   if(!key)return title('Новостройки','Выберите направление')+'<div class="stack">'+housingRegions.map(r=>link(r.name+(r.projects.length?'':' · пока без объектов'),housingUrl(r))).join('')+link('Горнолыжные курорты','buildings/ski')+'</div>';
   if(key==='ski'){
     const resort=decodeURIComponent(city);
@@ -51,7 +52,7 @@ function housingView(city='',id='',overlay=false,region=housingRegions[0]){
   const items=region.projects.filter(x=>x.city===city);
   const project=items.find(x=>x.id===id);
   if(project){
-    const pairs=[['Адрес',project.address],['Застройщик',project.developer],['Тип',project.kind],['Корпуса и этажность',project.scale],['Срок и стадия по таблице',project.stage],['Инфраструктура',project.infra],['Управление',project.mgmt]].filter(([,v])=>v);
+    const pairs=[['Регион',project.region],['Адрес',project.address],['Застройщик',project.developer],['Тип',project.kind],['Корпуса и этажность',project.scale],['Срок и стадия по таблице',project.stage],['Стадия по источнику',project.status],['Договор и эскроу по таблице',project.scheme],['Инфраструктура',project.infra],['Управление',project.mgmt]].filter(([,v])=>v);
     const description=project.summary||pairs.map(([label,value])=>label+' — '+value).join('. ')||'Описание в таблице пока не заполнено.';
     return go('‹ '+city,city,'','back')+title(project.name,city)+
       '<article class="card reading"><p>'+esc(description)+'</p>'+
