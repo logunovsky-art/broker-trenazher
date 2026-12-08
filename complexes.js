@@ -3,7 +3,8 @@ const housingKey=name=>name.replace(/^(?:(?:жк|ак|жилой комплек�
 const housingRegions=[
   {id:'crimea',name:'Крым',projects:housingProjects},
   {id:'north-caucasus',name:'Кавказские Минеральные Воды (КМВ)',projects:kmvProjects},
-  {id:'krasnodar',name:'Курорты Краснодарского края',projects:[],places:['Анапа','Геленджик','Голубицкая (станица)','Сочи']},
+  {id:'krasnodar',name:'Курорты Краснодарского края',projects:kubanProjects.filter(p=>!p.skiResort||p.skiResort==='Красная Поляна')},
+  {id:'caucasus-mountains',name:'Горные курорты Северного Кавказа',projects:kubanProjects.filter(p=>p.skiResort&&p.skiResort!=='Красная Поляна')},
   {id:'altai',name:'Курорты Алтая',projects:resortProjects.filter(p=>p.city!=='Шерегеш')},
   {id:'sheregesh',name:'Шерегеш',projects:resortProjects.filter(p=>p.city==='Шерегеш')}
 ];
@@ -18,10 +19,13 @@ const crimeaAreas=[
   ['inland','Бахчисарай, Белогорск и Джанкой','Бахчисарай|Белогорск|Джанкой']
 ].map(([id,name,towns])=>({id,name,towns:towns.split('|')}));
 const kmvAreas=[{"id": "georgievsk", "name": "Георгиевск", "towns": ["Георгиевск"]}, {"id": "essentuki", "name": "Ессентуки и окрестности", "towns": ["Ессентуки", "Ессентукская (станица, Предгорный м.о.)"]}, {"id": "zheleznovodsk", "name": "Железноводск и окрестности", "towns": ["Железноводск", "Железноводский (посёлок, Предгорный м.о.)", "Иноземцево (посёлок, г.о. Железноводск)"]}, {"id": "kislovodsk", "name": "Кисловодск", "towns": ["Кисловодск"]}, {"id": "lermontov", "name": "Лермонтов", "towns": ["Лермонтов"]}, {"id": "minvody", "name": "Минеральные Воды", "towns": ["Минеральные Воды"]}, {"id": "pyatigorsk", "name": "Пятигорск и окрестности", "towns": ["Пятигорск", "Этока (село, Предгорный м.о.)"]}];
+const kubanAreas=[...new Set(housingRegions.find(r=>r.id==='krasnodar').projects.map(p=>p.market))].sort(housingSort.compare).map(name=>({
+  id:'area-'+name,name,towns:[...new Set(kubanProjects.filter(p=>p.market===name).map(p=>p.city))]
+}));
 const housingNorm=text=>text.toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[«»"]/g,'');
 // Reviewed against the project's management field, description and notes in the supplied tables.
-const hotelManaged=new Set(['e5fc176da720','17c4d3260d40','08634f1a769f','a7a0d397bb98','75a973957969','5c1cdff4986c','dc44a4a1b5ec','2d9a6123e8f9','20dc0b44df5c','c5d4575a43f2']);
-const firstCoast=new Set(['6c1038f5fc9f','039d5d33e7df','75a973957969','701cfb628528']);
+const hotelManaged=new Set([...kubanProjects.filter(p=>p.hotel==='да').map(p=>p.id),'e5fc176da720','17c4d3260d40','08634f1a769f','a7a0d397bb98','75a973957969','5c1cdff4986c','dc44a4a1b5ec','2d9a6123e8f9','20dc0b44df5c','c5d4575a43f2']);
+const firstCoast=new Set([...kubanProjects.filter(p=>p.coast==='да').map(p=>p.id),'6c1038f5fc9f','039d5d33e7df','75a973957969','701cfb628528']);
 const housingSelections=new Map();
 function housingUrl(region,city='',project=''){
   return 'buildings/'+region.id+(city?'/'+encodeURIComponent(city):'')+(project?'/'+project:'');
@@ -52,16 +56,16 @@ function housingView(city='',id='',overlay=false,region=housingRegions[0]){
   const items=region.projects.filter(x=>x.city===city);
   const project=items.find(x=>x.id===id);
   if(project){
-    const pairs=[['Регион',project.region],['Адрес',project.address],['Застройщик',project.developer],['Тип',project.kind],['Корпуса и этажность',project.scale],['Срок и стадия по таблице',project.stage],['Стадия по источнику',project.status],['Договор и эскроу по таблице',project.scheme],['Инфраструктура',project.infra],['Управление',project.mgmt]].filter(([,v])=>v);
+    const pairs=[['Регион',project.region],['Адрес',project.address],['Первая береговая линия',project.coast],[project.skiResort?'До подъёмника':'До моря',project.distance],['Застройщик',project.developer],['Тип',project.kind],['Корпуса и этажность',project.scale],['Срок и стадия по таблице',project.stage],['Стадия по источнику',project.status],['Договор и эскроу по таблице',project.scheme],['Инфраструктура',project.infra],['Управление',project.mgmt]].filter(([,v])=>v);
     const description=project.summary||pairs.map(([label,value])=>label+' — '+value).join('. ')||'Описание в таблице пока не заполнено.';
     return go('‹ '+city,city,'','back')+title(project.name,city)+
       '<article class="card reading"><p>'+esc(description)+'</p>'+
       (project.site?'<p><a class="button primary" href="'+esc(project.site)+'" target="_blank" rel="noopener noreferrer">Открыть сайт из таблицы</a></p>':'<p class="muted">Официальный сайт в таблице не указан.</p>')+
       (pairs.length?'<details><summary>Характеристики</summary>'+pairs.map(([k,v])=>'<p><b>'+esc(k)+'</b><br>'+esc(v)+'</p>').join('')+'</details>':'')+
-      (project.source?'<details><summary>Источник и дата</summary><p>'+esc(project.source)+'</p></details>':'')+(project.note?'<details><summary>Что уточнить</summary><p>'+esc(project.note)+'</p></details>':'')+'</article>';
+      (project.source?'<details><summary>Источник и дата</summary><p>'+esc(project.source)+'</p>'+(project.references||[]).map(([label,url])=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a></p>').join('')+'</details>':'')+(project.note?'<details><summary>Что уточнить</summary><p>'+esc(project.note)+'</p></details>':'')+'</article>';
   }
   const inCity=items.length>0;
-  const areas=region.id==='crimea'?crimeaAreas:region.id==='north-caucasus'?kmvAreas:[];
+  const areas=region.id==='crimea'?crimeaAreas:region.id==='north-caucasus'?kmvAreas:region.id==='krasnodar'?kubanAreas:[];
   const area=areas.find(a=>a.id===city);
   const parent=areas.find(a=>a.towns.includes(city));
   const top=!inCity&&!area;
