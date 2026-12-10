@@ -6,6 +6,7 @@ const housingRegions=[
   {id:'krasnodar',name:'Курорты Краснодарского края',projects:kubanProjects.filter(p=>!p.skiResort||p.skiResort==='Красная Поляна')},
   {id:'caucasus-mountains',name:'Горные курорты Северного Кавказа',projects:kubanProjects.filter(p=>p.skiResort&&p.skiResort!=='Красная Поляна')},
   {id:'altai',name:'Курорты Алтая',projects:resortProjects.filter(p=>p.city!=='Шерегеш')},
+  {id:'new-territories',name:'Новые территории',projects:territoryProjects},
   {id:'sheregesh',name:'Шерегеш',projects:resortProjects.filter(p=>p.city==='Шерегеш')}
 ];
 const crimeaAreas=[
@@ -60,7 +61,7 @@ function housingView(city='',id='',overlay=false,region=housingRegions[0]){
     const description=project.summary||pairs.map(([label,value])=>label+' — '+value).join('. ')||'Описание в таблице пока не заполнено.';
     return go('‹ '+city,city,'','back')+title(project.name,city)+
       '<article class="card reading"><p>'+esc(description)+'</p>'+
-      (project.site?'<p><a class="button primary" href="'+esc(project.site)+'" target="_blank" rel="noopener noreferrer">Открыть сайт из таблицы</a></p>':'<p class="muted">Официальный сайт в таблице не указан.</p>')+
+      (project.listing?'<p><a class="button primary" href="'+esc(project.listing)+'" target="_blank" rel="noopener noreferrer">Карточка МОРЕИН</a></p>':project.site?'<p><a class="button primary" href="'+esc(project.site)+'" target="_blank" rel="noopener noreferrer">Открыть сайт из таблицы</a></p>':'<p class="muted">Официальный сайт в таблице не указан.</p>')+
       (pairs.length?'<details><summary>Характеристики</summary>'+pairs.map(([k,v])=>'<p><b>'+esc(k)+'</b><br>'+esc(v)+'</p>').join('')+'</details>':'')+
       (project.source?'<details><summary>Источник и дата</summary><p>'+esc(project.source)+'</p>'+(project.references||[]).map(([label,url])=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a></p>').join('')+'</details>':'')+(project.note?'<details><summary>Что уточнить</summary><p>'+esc(project.note)+'</p></details>':'')+'</article>';
   }
@@ -80,8 +81,8 @@ function housingView(city='',id='',overlay=false,region=housingRegions[0]){
   const toggle=(key,label)=>'<label><input type="checkbox" data-housing-filter="'+key+'"'+(selection[key]?' checked':'')+'> '+label+'</label>';
   const back=area?go('‹ '+region.name,'','','back'):inCity?go('‹ '+(parent?.name||region.name),parent?.id||'','','back'):overlay?'':link('‹ Все регионы','buildings','back');
   const locations=area?housingCities.filter(c=>area.towns.includes(c)):housingCities;
-  const towns='<div class="grid">'+locations.map(c=>row(c,c)).join('')+'</div>';
-  return '<section data-housing-scope="'+scope+'" data-housing-top="'+top+'">'+back+title(inCity?city:area?.name||region.name,top?(region.id==='north-caucasus'?'Кавказские Минеральные Воды · выберите направление':'Выберите направление'):'Комплексов · '+allProjects.length)+
+  const towns='<div class="grid">'+locations.map(c=>region.id==='new-territories'?row(c,c,'',region.projects.filter(p=>p.city===c).length+' ЖК'):row(c,c)).join('')+'</div>';
+  return '<section data-housing-scope="'+scope+'" data-housing-top="'+top+'">'+back+title(inCity?city:area?.name||region.name,top?(region.id==='new-territories'?'Выберите город':region.id==='north-caucasus'?'Кавказские Минеральные Воды · выберите направление':'Выберите направление'):'Комплексов · '+allProjects.length)+
     '<label class="field">'+(inCity?'Найти комплекс':'Найти город, посёлок или ЖК')+'<input type="search" data-housing-search></label>'+
     '<div class="housing-filters">'+toggle('hotel','Управление отельером')+toggle('coast','Первая береговая линия')+'</div>'+
     (top?'<section data-directions '+(active?'hidden':'')+'>'+(areas.length?'<div class="grid">'+areas.map(a=>go(a.name,a.id)).join('')+'</div>':towns)+'</section>':'')+
