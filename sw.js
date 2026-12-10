@@ -1,5 +1,5 @@
 const PREFIX='broker-yubk:'+new URL('./',self.location.href).pathname+':';
-const CACHE_VERSION=PREFIX+'v20-territories';
+const CACHE_VERSION=PREFIX+'v21-hypothesis';
 const ASSETS=['./','./index.html','./styles.css','./app.js','./atlas.js','./atlas/anxious-atlas.webp','./atlas/anxious-questions.webp','./atlas/emotive-atlas.webp','./atlas/emotive-questions.webp','./atlas/epileptoid-atlas.webp','./atlas/epileptoid-questions.webp','./atlas/hypertym-atlas.webp','./atlas/hypertym-questions.webp','./atlas/hysteroid-atlas.webp','./atlas/hysteroid-questions.webp','./atlas/paranoid-atlas.webp','./atlas/paranoid-questions.webp','./atlas/schizoid-atlas.webp','./atlas/schizoid-questions.webp','./complex-data.js','./kmv-data.js','./altai-data.js','./kuban-data.js','./territories-data.js','./complexes.js','./call-styles.js','./content.json','./manifest.json','./coast.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE_VERSION);await cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})));await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE_VERSION)await caches.delete(key);await self.clients.claim()})()));
