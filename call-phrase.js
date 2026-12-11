@@ -40,6 +40,22 @@ function lookupCallPhrase(raw, objections) {
   return best && !tied ? {entry:best, question:best.steps.clarify} : null;
 }
 
+const priceReplies = [
+  ['Только услышал цену', 'А на какую сумму вы ориентировались, когда начали смотреть?'],
+  ['Уже посмотрел квартиру', 'А что вы рассчитывали увидеть за эти деньги?'],
+  ['Сам упомянул другой дом', 'А что там предлагают за эту сумму?'],
+  ['Хочет поискать дешевле', 'Что из того, что здесь понравилось, обязательно сохранить в следующем варианте?'],
+  ['Считает вместе с ремонтом', 'Сколько у вас получилось вместе с отделкой и мебелью? Давайте сверим, что вошло в расчёт.'],
+  ['Спрашивает про торг', 'Какую цену вы бы предложили собственнику? Я уточню, готов ли он её обсуждать.'],
+  ['Покупает под сдачу', 'А какой доход на руки вы хотели бы получать при такой цене покупки?']
+];
+
+function priceReplyList(replies) {
+  return replies.map(([when, phrase]) =>
+    '<p><small>'+esc(when)+'</small><br>'+esc(phrase)+'</p>'
+  ).join('');
+}
+
 const phraseInput = document.querySelector('#callPhrase');
 const phraseAnswer = document.querySelector('#callPhraseResult');
 function showCallPhrase() {
@@ -51,7 +67,11 @@ function showCallPhrase() {
     phraseAnswer.textContent = 'Совпадения нет. Попробуй ключевые слова или открой «Возражения».';
     return;
   }
-  phraseAnswer.innerHTML = '<p class="feedback">'+esc(match.question)+'</p><button type="button" data-objection="'+esc(match.entry.id)+'">Подробнее · '+esc(match.entry.text)+'</button>';
+  const answer = match.entry.id === 'expensive'
+    ? priceReplyList(priceReplies.slice(0,3)) +
+      '<details><summary>Ещё варианты · 4</summary>'+priceReplyList(priceReplies.slice(3))+'</details>'
+    : '<p class="feedback">'+esc(match.question)+'</p>';
+  phraseAnswer.innerHTML = answer+'<button type="button" data-objection="'+esc(match.entry.id)+'">Подробнее · '+esc(match.entry.text)+'</button>';
 }
 phraseInput.addEventListener('input',showCallPhrase);
 document.querySelector('#callDialog').addEventListener('close',()=>{
