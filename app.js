@@ -152,7 +152,7 @@ function objectionLibrary(id='',overlay=false,training=false){
   const mode=overlay?'call':training?'train':'base',view=obViews[mode],entry=by(D.objections,id);
   if(entry){
     return (overlay?'<button type="button" class="back" data-objection="">‹ К списку</button>':link('‹ К списку','objections','back'))+
-      title(entry.text,entry.group)+card('Что ответить',rich(entry.example))+card('Уточнить у клиента',rich(entry.steps.clarify))+
+      title(entry.text,entry.group)+card('Что ответить в этой ситуации',objectionReplyOptions(entry))+
       (overlay?'':link('Отработать это возражение','train/objections/'+entry.id,'button primary'))+
       (entry.alternatives||[]).map(a=>'<details><summary>'+esc(a.when)+'</summary>'+rich(a.phrase)+methodSource(a)+'</details>').join('')+
       '<details><summary>Разбор по шести шагам</summary>'+rich(entry.behind)+'<ol class="call-list">'+D.objectionScheme.map(s=>'<li><div><b>'+esc(s.name)+'</b>'+rich(entry.steps[s.id])+'</div></li>').join('')+'</ol>'+infoBox('Где легко ошибиться',entry.trap.text)+methodSource(entry.reference)+'</details>';

@@ -591,6 +591,19 @@ function callReplyList(replies) {
   ).join('');
 }
 
+function objectionReplyOptions(entry, compact = false, question = entry.steps.clarify) {
+  const replies = entry.id === 'expensive' ? priceReplies : situationReplies[entry.id];
+  if (!replies) return '<p class="feedback">'+esc(question)+'</p>';
+  const items = entry.id === 'payback' && (!compact || question === yieldPrompt)
+    ? [['Сравнивает обещанный доход', yieldPrompt], ...replies]
+    : replies;
+  if (compact && entry.id === 'expensive') {
+    return callReplyList(items.slice(0,3)) +
+      '<details><summary>Ещё варианты · '+(items.length-3)+'</summary>'+callReplyList(items.slice(3))+'</details>';
+  }
+  return callReplyList(items);
+}
+
 const phraseInput = document.querySelector('#callPhrase');
 const phraseAnswer = document.querySelector('#callPhraseResult');
 function showCallPhrase() {
@@ -602,12 +615,7 @@ function showCallPhrase() {
     phraseAnswer.textContent = 'Совпадения нет. Попробуй ключевые слова или открой «Возражения».';
     return;
   }
-  const answer = match.entry.id === 'expensive'
-    ? callReplyList(priceReplies.slice(0,3)) +
-      '<details><summary>Ещё варианты · 4</summary>'+callReplyList(priceReplies.slice(3))+'</details>'
-        : situationReplies[match.entry.id]
-      ? (match.question === yieldPrompt ? callReplyList([['Сравнивает обещанный доход', yieldPrompt]]) : '') + callReplyList(situationReplies[match.entry.id])
-      : '<p class="feedback">'+esc(match.question)+'</p>';
+  const answer = objectionReplyOptions(match.entry, true, match.question);
   phraseAnswer.innerHTML = answer+'<button type="button" data-objection="'+esc(match.entry.id)+'">Подробнее · '+esc(match.entry.text)+'</button>';
 }
 phraseInput.addEventListener('input',showCallPhrase);
