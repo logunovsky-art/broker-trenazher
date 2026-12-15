@@ -36,7 +36,6 @@ function level(){return D.levels.filter(l=>state.xp>=l.xp).at(-1)}
 function rule(){return D.rules[Math.floor(Date.parse(today())/86400000)%D.rules.length]}
 function home(){const hour=(new Date().getUTCHours()+3)%24,l=level(),r=rule(),w=weak(),week=D.plan4weeks[state.settings.week-1],next=D.levels[D.levels.indexOf(l)+1];return title((hour<5?'Доброй ночи':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер')+ ', Море и Горы',new Intl.DateTimeFormat('ru',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Moscow'}).format(new Date()))+
 '<details><summary>Открыть аффирмацию</summary><p>Я достоин безграничного изобилия и богатства</p><p>Я излучаю уверенность благополучием счастье</p><p>Мои желания реализуются уже сейчас</p><p>Я люблю тебя</p></details>'+
-link('Книги · '+D.books.length+'  ›','learn/books','button primary')+
 '<section class="hero"><span class="eyebrow">Практика на сегодня · 10 минут</span><h2>Дневная тренировка</h2><p>'+esc(state.days.includes(today())?'Сегодня сделано. Можно повторить слабые темы.':'Карточки, возражение и практика первого контакта.')+'</p>'+link(state.days.includes(today())?'Ещё 10 минут':'Начать тренировку','daily','button')+ '</section><div class="grid topspace">'+tile('База возражений','Что ответить покупателю или собственнику','objections','contact')+tile('Новостройки','Регионы, города и комплексы','buildings','home')+'</div><div class="metrics">'+metric('Серия дней',streak())+metric('Уровень',l.name)+metric('Опыт',state.xp+' XP',next?'<progress value="'+(state.xp-l.xp)+'" max="'+(next.xp-l.xp)+'"></progress>':'')+'</div><div class="grid"><section class="card rule"><span class="eyebrow">Правило дня</span><h3>'+esc(r.title)+'</h3><p>'+esc(r.text)+'</p></section><section class="card"><span class="eyebrow">Цель на день</span><h3>'+esc(targets[w[0]?.id||'discovery'])+'</h3><p class="muted">Неделя '+week.week+' · '+esc(week.result)+'</p></section></div><h2>После разговора</h2>'+tile('Записать наблюдение','Гипотеза, результат и следующий шаг','contact/new','contact')+(w.length?'<h2>Слабые места</h2>'+weakLinks(w):'')}
 const metric=(t,v,extra='')=>'<div class="metric"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong>'+extra+'</div>';
 const topics={qual:'Квалификация',objection:'Возражения',type:'Психотипы',channel:'Канал восприятия',reg:'Регламент',books:'Книги продаж',ethics:'Этика',market:'Рынок'};
@@ -46,6 +45,14 @@ const labels={name:'Название',text:'',role:'В работе',work:'По�
 function rich(v){if(v==null)return '';if(Array.isArray(v))return v.every(x=>typeof x==='string')?list(v):v.map(rich).join('');if(typeof v!=='object')return '<p>'+esc(v).replace(/\[заполнить[^\]]*\]/gi,'<span class="tag">нет данных</span>').replace(/\[проверить[^\]]*\]/gi,'<span class="tag">проверить</span>')+'</p>';return Object.entries(v).filter(([k])=>!['id','useIn','principleIds','letter'].includes(k)).map(([k,a])=>(labels[k]?'<b class="block">'+esc(labels[k])+'</b>':'')+rich(a)).join('')}
 function catalog(){return {key:['К-Л-Ю-Ч',[{title:'Шпаргалка на 60 секунд',body:D.kluch_sixty},...D.kluch]],types:['Психотипы',D.psychotypes],authors:['Авторы',D.authors],books:['Книги',D.books],reg:['Регламент',D.regulation],pay:['Формы оплаты',D.paymentForms.items],ethics:['Этика',[D.ethics]],principles:['Принципы',D.principles],channels:['Каналы',D.perceptionChannels],motives:['Мотивы',D.motives]}}
 function ideasSection(b){
+  const review=bookReviews[b.id];
+  if(review){
+    const refs=[...(b.guide||b).sources,...(review.refs||[])].filter(([,url])=>/^https:\/\//.test(url));
+    return title(b.title,b.author)+'<p class="card rule">'+esc(review.lead)+'</p>'+
+      review.chapters.map(([name,body])=>'<section class="book-section"><h2>'+esc(name)+'</h2><p>'+esc(body)+'</p></section>').join('')+
+      '<details><summary>Как подготовлен разбор и источники</summary><p>Тематический пересказ по доступным материалам о книге. Порядок тем редакционный. Учебные примеры и критические замечания добавлены для пояснения. Полный текст издания постранично не сверялся.</p>'+
+      refs.map(([name,url])=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(name)+'</a></p>').join('')+'</details>';
+  }
   return '<section class="study"><div class="eyebrow">Сознание, время и выбор · Подробный разбор</div>'+
     '<details><summary>О сборнике</summary><p>Это конспекты идей. Формулировки пересказаны своими словами. Подзаголовки обозначают этапы рассуждения, порядок глав оригинала местами отличается. В конце каждой части указано, какие материалы удалось проверить. Там же отдельно приведены замечания о границах аргументации.</p><a class="button" download href="./Six_books_ideas.md">Скачать все шесть разборов</a></details>'+
     bookIdeas[b.id]+'</section>';
@@ -81,8 +88,8 @@ function personalBook(b,shelf,idx){
     return '<p>'+format(line)+'</p>';
   }).join('');
   const refs=b.sources.map(([label,url])=>'<p><a class="minor" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a></p>').join('');
-  return '<article class="book-reader personal">'+title(b.title,b.author,shelf)+'<div class="btns">'+link('Полный обзор книги',shelf+'/'+idx+'/full','button primary')+
-    (bookIdeas[b.id]?link('Подробный разбор',shelf+'/'+idx+'/ideas'):'')+'</div>'+content+
+  return '<article class="book-reader personal">'+title(b.title,b.author,shelf)+'<div class="btns">'+link('Полный обзор книги',shelf+'/'+idx+'/full','button')+
+    link('Подробный разбор',shelf+'/'+idx+'/ideas','button primary')+'</div>'+content+
     '<details><summary>О конспекте и источниках</summary><p>'+(b.volume===2?'Каждый раздел открывается свободным пересказом авторской позиции от первого лица. Примеры из жизни и недвижимости, реплики и способы проверки — редакторская адаптация. Материал основан на доступных фрагментах, описаниях издателей и исследованиях отдельных утверждений. Полные тексты всех шести книг не сверялись.':'Каждая глава начинается с обращения от первого лица. Это свободный пересказ позиции автора по доступным фрагментам, интервью и описаниям книг. Примеры, реплики и вопросы для самопроверки — моя адаптация для жизни и практики брокера.')+'</p>'+refs+'</details>'+link('К списку книг',shelf)+'</article>';
 }
 function bookPage(idx,mode){
@@ -96,7 +103,7 @@ function bookPage(idx,mode){
       '</div><h2>Остальные книги · '+others.length+'</h2><div class="grid">'+others.join('')+'</div>';
   }
   const b=D.books[Number(idx)],g=b.guide;
-  if(mode==='ideas' && bookIdeas[b.id]){
+  if(mode==='ideas' && (bookIdeas[b.id]||bookReviews[b.id])){
     const route=shelf+'/'+idx;
     return '<article class="book-reader personal original">'+link('‹ К выжимке',route,'back')+ideasSection(b)+
       '<div class="btns">'+link('К выжимке',route)+link('К списку книг',shelf)+'</div></article>';
@@ -107,6 +114,7 @@ function bookPage(idx,mode){
   const section=(name,body)=>'<section class="book-section"><h2>'+esc(name)+'</h2>'+body+'</section>';
   const safeSources=g.sources.filter(([,url])=>/^https:\/\//.test(url)).map(([t,url])=>'<p><a class="minor" rel="noopener noreferrer" target="_blank" href="'+esc(url)+'">'+esc(t)+'</a></p>').join('');
   return '<article class="book-reader">'+title(b.title,b.author,shelf)+
+    '<div class="btns">'+link('Подробный разбор',shelf+'/'+idx+'/ideas','button primary')+'</div>'+
     '<div class="card rule"><span class="eyebrow">Главная мысль</span><h2>'+esc(g.focus)+'</h2><p>'+esc(g.thesis)+'</p></div>'+
     section('Основные идеи',g.ideas.map(v=>'<div class="book-idea"><h3>'+esc(v.title)+'</h3><p>'+esc(v.body)+'</p></div>').join(''))+
     section('Как применить в недвижимости',card(g.case,g.dialogue.map(([who,line])=>'<p class="book-line"><b>'+esc(who)+'</b><br>'+esc(line)+'</p>').join('')+note(g.analysis)))+
