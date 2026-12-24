@@ -45,3 +45,5 @@
 .study{margin:2rem 0;padding:1.6rem 0 .4rem;border-top:3px solid var(--accent);line-height:1.65;font-size:1.06rem}
 .study h2{line-height:1.24;margin:.5rem 0 1rem}
 .study .book-line{border-color:var(--accent);background:var(--wash);padding:16px}
+
+.labline{max-width:92%;background:var(--paper);border:1px solid var(--line);border-radius:16px 16px 16px 4px;margin:10px 0;padding:12px 16px;overflow-wrap:anywhere}.labline b{display:block;color:var(--accent);font-size:.84rem;margin-bottom:4px}.labown{margin-left:auto;background:var(--wash);border-radius:16px 16px 4px}.labplay progress{width:100%;accent-color:var(--accent)}.labplay button{text-align:left;white-space:normal;height:auto;justify-content:flex-start}.lab .btns,.labplay,.lab{margin:12px 0}.lab summary{line-height:1.4}#labItems article{margin:14px 0}.labplay{scroll-margin:12px}.labplay button,.lab .button,[data-lab]{overflow-wrap:anywhere;white-space:normal;max-width:100%}
