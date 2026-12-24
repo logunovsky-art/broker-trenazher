@@ -31,9 +31,28 @@ const housingSelections=new Map();
 function housingUrl(region,city='',project=''){
   return 'buildings/'+region.id+(city?'/'+encodeURIComponent(city):'')+(project?'/'+project:'');
 }
+let personalMarketPage='';
+function marketShortcut(){
+  const key='broker:crimea:private-page';
+  const match=location.hash.match(/^#\/buildings\/crimea\/personal\/(page_[a-f0-9]{32})$/);
+  if(match){
+    personalMarketPage=match[1];
+    history.replaceState(null,'','#/buildings/crimea');
+    try{localStorage.setItem(key,personalMarketPage)}catch{}
+  }
+  try{personalMarketPage=localStorage.getItem(key)||personalMarketPage}catch{}
+  if(!/^page_[a-f0-9]{32}$/.test(personalMarketPage))return '';
+  return '<div class="card"><a class="button primary" target="_blank" rel="noopener noreferrer" href="https://chatgpt.com/space/'+personalMarketPage+'">Крым · Рейтинг новостроек ↗</a><p>Продажи по городам и отзывы покупателей · Личная сводка в ChatGPT</p><button type="button" class="minor" data-unpin-market>Убрать с устройства</button></div>';
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('[data-unpin-market]'))return;
+  try{localStorage.removeItem('broker:crimea:private-page')}catch{}
+  personalMarketPage='';
+  render();
+});
 function housingCatalog(key='',city='',project=''){
   const skiPlaces=['Архыз','Белокуриха','Домбай','Красная Поляна','Манжерок','Шерегеш','Эльбрус'];
-  if(!key)return title('Новостройки','Выберите направление')+'<div class="stack">'+housingRegions.map(r=>link(r.name+(r.projects.length?'':' · пока без объектов'),housingUrl(r))).join('')+link('Горнолыжные курорты','buildings/ski')+'</div>';
+  if(!key)return title('Новостройки','Выберите направление')+marketShortcut()+'<div class="stack">'+housingRegions.map(r=>link(r.name+(r.projects.length?'':' · пока без объектов'),housingUrl(r))).join('')+link('Горнолыжные курорты','buildings/ski')+'</div>';
   if(key==='ski'){
     const resort=decodeURIComponent(city);
     if(!resort)return link('‹ Все направления','buildings','back')+title('Горнолыжные курорты')+'<div class="grid">'+skiPlaces.map(name=>link(name,'buildings/ski/'+encodeURIComponent(name))).join('')+'</div>';
@@ -47,7 +66,8 @@ function housingCatalog(key='',city='',project=''){
     if(place)return link('‹ '+region.name,housingUrl(region),'back')+title(place,region.name)+'<p>Комплексы пока не добавлены.</p>';
     return link('‹ Все регионы','buildings','back')+title(region.name,'Выберите город или курорт')+'<div class="grid">'+(region.places||[]).map(name=>link(name,housingUrl(region,name))).join('')+'</div><p>Комплексы пока не добавлены.</p>';
   }
-  return housingView(decodeURIComponent(city),project,false,region);
+  if(key==='crimea'&&city==='personal'&&/^page_[a-f0-9]{32}$/.test(project))city=project='';
+  return (key==='crimea'?marketShortcut():'')+housingView(decodeURIComponent(city),project,false,region);
 }
 function housingView(city='',id='',overlay=false,region=housingRegions[0]){
   const housingCities=[...new Set(region.projects.map(item=>item.city))].sort(housingSort.compare);
